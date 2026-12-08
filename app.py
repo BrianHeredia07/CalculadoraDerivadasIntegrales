@@ -1,3 +1,4 @@
+import html
 import numpy as np
 import sympy as sp
 import pandas as pd
@@ -13,34 +14,79 @@ st.title("∫ Integrales por partes y derivadas")
 st.caption("Escribe tu función, elige qué quieres hacer y obtén el resultado, los pasos, las gráficas y el proceso inverso.")
 
 # ------------------------------------------------------------ guía de escritura
-with st.expander("📖 ¿Cómo escribo la función? (léelo antes de empezar)", expanded=True):
-    st.markdown("""
-**Reglas básicas:** la única variable es **x**. Usa **punto** para decimales (`2.5`), **paréntesis** en los argumentos de las funciones y el signo **\\*** para multiplicar.
-""")
-    st.table(pd.DataFrame([
-        ("Potencia", "x^2  o  x**2", "x^3 + 2*x"),
-        ("Multiplicación", "*  (también vale 2x)", "x*exp(x)   ·   2*x*cos(3*x)"),
-        ("División", "/", "x/(x^2+1)"),
-        ("Raíz cuadrada / otras", "sqrt(x)  ·  x^(1/3)", "sqrt(x)*ln(x)"),
-        ("Exponencial eˣ", "exp(x)  o  e^x", "x^2*exp(-x)"),
-        ("Número e y π", "e   ·   pi", "x*sin(pi*x)"),
-        ("Seno, coseno, tangente", "sin(x)  cos(x)  tan(x)  (también sen)", "x*sen(2*x)"),
-        ("Trig. inversas", "asin(x)  acos(x)  atan(x)  (o arcsin, arccos, arctan)", "x*atan(x)"),
-        ("Logaritmo natural (ln)", "ln(x)  o  log(x)  → ambos son ln", "x^2*ln(x)"),
-        ("Logaritmo base 10", "log10(x)", "log10(x)"),
-        ("Valor absoluto", "abs(x)   (no uses |x|)", "abs(x)*x"),
-        ("Hiperbólicas", "sinh(x)  cosh(x)  tanh(x)", "x*cosh(x)"),
-    ], columns=["Qué quieres", "Cómo se escribe", "Ejemplo"]), )
-    st.markdown("""
-**Errores comunes**
-- ❌ `xexp(x)` → ✅ `x*exp(x)`  (separa con `*`)
-- ❌ `sin2x` o `sinx` → ✅ `sin(2*x)` / `sin(x)`  (los argumentos van entre paréntesis)
-- ❌ `e^2x` → ✅ `e^(2*x)`  (si el exponente tiene más de un símbolo, ponlo entre paréntesis)
-- ❌ `f(x) = x*exp(x)` → ✅ `x*exp(x)`  (solo la expresión, sin `=`)
-- ❌ `ln x^2` → ✅ `ln(x^2)` o `ln(x)^2`  (son cosas distintas)
+CSS = """<style>
+.guia{width:100%;border-collapse:separate;border-spacing:0;border:1px solid rgba(128,128,128,.35);border-radius:12px;overflow:hidden;font-size:.95rem}
+.guia th{background:linear-gradient(90deg,rgba(31,119,180,.30),rgba(44,160,44,.22));text-align:left;padding:.65rem .9rem;font-weight:700;letter-spacing:.02em}
+.guia td{padding:.55rem .9rem;border-top:1px solid rgba(128,128,128,.2);vertical-align:middle}
+.guia tr:nth-child(even) td{background:rgba(128,128,128,.07)}
+.guia tr:hover td{background:rgba(31,119,180,.12)}
+.guia td:first-child{font-weight:600;white-space:nowrap}
+.guia code{background:rgba(31,119,180,.16);border:1px solid rgba(31,119,180,.35);border-radius:6px;padding:.1rem .45rem;font-size:.9em;margin-right:.25rem;white-space:nowrap}
+.guia code.ej{background:rgba(44,160,44,.16);border-color:rgba(44,160,44,.4)}
+.guia code.mal{background:rgba(214,39,40,.15);border-color:rgba(214,39,40,.45);text-decoration:line-through}
+.guia code.bien{background:rgba(44,160,44,.16);border-color:rgba(44,160,44,.45)}
+.guia .nota{opacity:.75;font-size:.85em}
+.reglas{display:flex;gap:.6rem;flex-wrap:wrap;margin:.2rem 0 1rem}
+.reglas span{background:rgba(128,128,128,.12);border:1px solid rgba(128,128,128,.3);border-radius:999px;padding:.3rem .8rem;font-size:.9rem}
+</style>"""
 
-**Límites de integración:** escribe números o constantes, por ejemplo `0`, `2.5`, `pi/2`, `e`, `sqrt(2)`.
-""")
+FILAS = [
+    ("➕", "Suma y resta", ["x + 1", "x - 3"], "x^2 + 2*x - 3", ""),
+    ("✖️", "Multiplicación", ["*"], "2*x*cos(3*x)", "también vale 2x"),
+    ("➗", "División", ["/"], "x/(x^2+1)", ""),
+    ("⬆️", "Potencia", ["x^2", "x**2"], "x^3 + 2*x", ""),
+    ("√", "Raíz", ["sqrt(x)", "x^(1/3)"], "sqrt(x)*ln(x)", ""),
+    ("𝑒", "Exponencial eˣ", ["exp(x)", "e^x"], "x^2*exp(-x)", ""),
+    ("π", "Constantes", ["e", "pi"], "x*sin(pi*x)", ""),
+    ("〰️", "Seno, coseno, tangente", ["sin(x)", "cos(x)", "tan(x)"], "x*sen(2*x)", "también sen"),
+    ("🌀", "Trig. inversas", ["asin(x)", "acos(x)", "atan(x)"], "x*atan(x)", "o arcsin, arccos, arctan"),
+    ("📉", "Logaritmo natural", ["ln(x)", "log(x)"], "x^2*ln(x)", "ambos son ln"),
+    ("🔟", "Logaritmo base 10", ["log10(x)"], "log10(x)*x", ""),
+    ("🧮", "Valor absoluto", ["abs(x)"], "abs(x)*x", "no uses |x|"),
+    ("🌊", "Hiperbólicas", ["sinh(x)", "cosh(x)", "tanh(x)"], "x*cosh(x)", ""),
+]
+
+ERRORES = [
+    ("xexp(x)", "x*exp(x)", "separa con *"),
+    ("sin2x", "sin(2*x)", "argumentos entre paréntesis"),
+    ("e^2x", "e^(2*x)", "exponente con varios símbolos, entre paréntesis"),
+    ("f(x) = x*exp(x)", "x*exp(x)", "solo la expresión, sin ="),
+    ("ln x^2", "ln(x)^2  ó  ln(x^2)", "son cosas distintas"),
+]
+
+
+def _tabla(cabeza, filas):
+    h = "".join(f"<th>{c}</th>" for c in cabeza)
+    return f'<table class="guia"><tr>{h}</tr>' + "".join(filas) + "</table>"
+
+
+def tabla_sintaxis():
+    filas = []
+    for ico, que, sint, ej, nota in FILAS:
+        chips = "".join(f"<code>{html.escape(t)}</code>" for t in sint)
+        n = f' <span class="nota">· {html.escape(nota)}</span>' if nota else ""
+        filas.append(f"<tr><td>{ico}&nbsp; {que}</td><td>{chips}{n}</td><td><code class='ej'>{html.escape(ej)}</code></td></tr>")
+    return _tabla(["Qué quieres", "Cómo se escribe", "Ejemplo"], filas)
+
+
+def tabla_errores():
+    filas = [f"<tr><td><code class='mal'>{html.escape(m)}</code></td><td><code class='bien'>{html.escape(b)}</code></td>"
+             f"<td class='nota'>{html.escape(n)}</td></tr>" for m, b, n in ERRORES]
+    return _tabla(["❌ Incorrecto", "✅ Correcto", "Por qué"], filas)
+
+
+with st.expander("📖 ¿Cómo escribo la función? (léelo antes de empezar)", expanded=True):
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown("#### Reglas básicas")
+    st.markdown('<div class="reglas"><span>🔤 La única variable es <b>x</b></span><span>🔢 Decimales con <b>punto</b>: 2.5</span>'
+                '<span>( ) Argumentos entre <b>paréntesis</b></span><span>✖️ Multiplica con <b>*</b></span></div>',
+                unsafe_allow_html=True)
+    st.markdown("#### Cómo escribir cada cosa")
+    st.markdown(tabla_sintaxis(), unsafe_allow_html=True)
+    st.markdown("#### Errores comunes")
+    st.markdown(tabla_errores(), unsafe_allow_html=True)
+    st.markdown("#### Límites de integración")
+    st.markdown("Escribe números o constantes: `0`, `2.5`, `pi/2`, `e`, `sqrt(2)`.")
 
 # ------------------------------------------------------------------ entrada
 with st.form("entrada"):
@@ -181,7 +227,7 @@ if "r" in st.session_state:
         st.stop()
     st.success("Esto es lo que entendí:")
     st.latex(rf"f(x) = {L(o['f'])}")
-    t = st.tabs(["📌 Resultado", "🧩 Pasos por partes", "📈 Gráficas", "✅ Verificación", "🎯 Para qué sirve"])
+    t = st.tabs(["📌 Resultado", "🧩 Pasos por partes", "📈 Gráficas", "🎯 Para qué sirve"])
 
     with t[0]:
         if modo == "Integrar por partes":
@@ -231,24 +277,5 @@ if "r" in st.session_state:
             st.warning("f(x) no está definida en este rango; cambia el rango de la gráfica.")
 
     with t[3]:
-        st.markdown("**Integral → derivada:** al derivar F(x) debe salir f(x).")
-        if "dF" in o:
-            st.latex(rf"\frac{{d}}{{dx}}\left[{L(o['res']['F'])}\right] = {L(o['dF'])}")
-            ok = o["F_deriva_f"]
-            (st.success("Coincide con f(x) ✅") if ok else st.warning("No pude confirmar la coincidencia numéricamente.")) if ok is not None else st.info("Sin puntos válidos para comprobar.")
-        else:
-            st.info("La antiderivada no es elemental; no se verifica por derivación simbólica.")
-        st.markdown("**Derivada → integral:** al integrar f'(x) debe salir f(x) + C.")
-        if "inv" in o:
-            st.latex(rf"\int {L(o['d1'])}\,dx = {L(o['inv']['F'])} + C")
-            ok = o["inv_recupera"]
-            if ok:
-                st.success("Recupera f(x) salvo una constante ✅")
-            elif ok is False:
-                st.warning("La diferencia con f(x) no es constante (puede haber tramos con valor absoluto).")
-            else:
-                st.info("No hay puntos suficientes para comprobar.")
-
-    with t[4]:
         for titulo, texto in motor.usos(o["f"]):
             st.markdown(f"**{titulo}.** {texto}")
